@@ -8,3 +8,5 @@ venv/
 
 # Environment variables and secrets
 .env
+
+.pytest_cache/

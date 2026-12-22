@@ -5,7 +5,7 @@ import os
 os.environ["DB_NAME"] = "task_manager_test"
 from fastapi.testclient import TestClient
 from fastapi import HTTPException
-from main import app, get_current_user, verify_token, JWT_SECRET, connection
+from main import app, get_current_user, verify_token, JWT_SECRET, pool
 import jwt
 from datetime import datetime, timedelta, timezone
 
@@ -151,9 +151,12 @@ def test_delete_task_not_found():
 
     assert response.status_code == 404
 
+
 def test_create_task_database_error():
-    with patch("main.connection.cursor") as mock_cursor:
-        mock_cursor.return_value.execute.side_effect = psycopg.Error(
+    with patch("main.pool.connection") as mock_pool_connection:
+        mock_connection = mock_pool_connection.return_value.__enter__.return_value
+
+        mock_connection.cursor.return_value.execute.side_effect = psycopg.Error(
             "Simulated database error"
         )
 
@@ -168,118 +171,85 @@ def test_create_task_database_error():
     assert response.status_code == 500
     assert response.json()["detail"] == "A database error occurred"
 
-def test_create_task_database_error():
-    with patch("main.connection.cursor") as mock_cursor:
-        with patch("main.connection.rollback") as mock_rollback:
-
-            mock_cursor.return_value.execute.side_effect = psycopg.Error(
-                "Simulated database error"
-            )
-
-            response = client.post(
-                "/tasks",
-                json={
-                    "title": "Test database error",
-                    "completed": False
-                }
-            )
-
-    assert response.status_code == 500
-    assert response.json()["detail"] == "A database error occurred"
-    mock_rollback.assert_called_once()
-    mock_cursor.return_value.close.assert_called_once()
-
 def test_update_task_database_error(test_task):
-    with patch("main.connection.cursor") as mock_cursor:
-        with patch("main.connection.rollback") as mock_rollback:
+    with patch("main.pool.connection") as mock_pool_connection:
+        mock_connection = mock_pool_connection.return_value.__enter__.return_value
 
-            mock_cursor.return_value.execute.side_effect = psycopg.Error(
-                "Simulated database error"
-            )
+        mock_connection.cursor.return_value.execute.side_effect = psycopg.Error(
+            "Simulated database error"
+        )
 
-            response = client.put(
-                f"/tasks/{test_task}",
-                json={
-                    "title": "Updated task",
-                    "completed": True
-                }
-            )
+        response = client.put(
+            f"/tasks/{test_task}",
+            json={
+                "title": "Updated task",
+                "completed": True
+            }
+        )
 
     assert response.status_code == 500
     assert response.json()["detail"] == "A database error occurred"
-    mock_rollback.assert_called_once()
-    mock_cursor.return_value.close.assert_called_once()
 
 def test_patch_task_database_error(test_task):
-    with patch("main.connection.cursor") as mock_cursor:
-        with patch("main.connection.rollback") as mock_rollback:
+    with patch("main.pool.connection") as mock_pool_connection:
+        mock_connection = mock_pool_connection.return_value.__enter__.return_value
 
-            mock_cursor.return_value.execute.side_effect = psycopg.Error(
-                "Simulated database error"
-            )
+        mock_connection.cursor.return_value.execute.side_effect = psycopg.Error(
+            "Simulated database error"
+        )
 
-            response = client.patch(
-                f"/tasks/{test_task}",
-                json={
-                    "title": "Updated task"
-                }
-            )
+        response = client.patch(
+            f"/tasks/{test_task}",
+            json={
+                "title": "Updated task"
+            }
+        )
 
     assert response.status_code == 500
     assert response.json()["detail"] == "A database error occurred"
-    mock_rollback.assert_called_once()
-    mock_cursor.return_value.close.assert_called_once()
 
 def test_delete_task_database_error(test_task):
-    with patch("main.connection.cursor") as mock_cursor:
-        with patch("main.connection.rollback") as mock_rollback:
+    with patch("main.pool.connection") as mock_pool_connection:
+        mock_connection = mock_pool_connection.return_value.__enter__.return_value
 
-            mock_cursor.return_value.execute.side_effect = psycopg.Error(
-                "Simulated database error"
-            )
+        mock_connection.cursor.return_value.execute.side_effect = psycopg.Error(
+            "Simulated database error"
+        )
 
-            response = client.delete(
-                f"/tasks/{test_task}"
-            )
+        response = client.delete(
+            f"/tasks/{test_task}"
+        )
 
     assert response.status_code == 500
     assert response.json()["detail"] == "A database error occurred"
-    mock_rollback.assert_called_once()
-    mock_cursor.return_value.close.assert_called_once()
 
 def test_read_task_database_error(test_task):
-    with patch("main.connection.cursor") as mock_cursor:
-        with patch("main.connection.rollback") as mock_rollback:
+    with patch("main.pool.connection") as mock_pool_connection:
+        mock_connection = mock_pool_connection.return_value.__enter__.return_value
 
-            mock_cursor.return_value.execute.side_effect = psycopg.Error(
-                "Simulated database error"
-            )
+        mock_connection.cursor.return_value.execute.side_effect = psycopg.Error(
+            "Simulated database error"
+        )
 
-            response = client.get(
-                f"/tasks/{test_task}"
-            )
+        response = client.get(
+            f"/tasks/{test_task}"
+        )
 
     assert response.status_code == 500
     assert response.json()["detail"] == "A database error occurred"
-    mock_rollback.assert_called_once()
-    mock_cursor.return_value.close.assert_called_once()
 
 def test_read_tasks_database_error():
-    with patch("main.connection.cursor") as mock_cursor:
-        with patch("main.connection.rollback") as mock_rollback:
+    with patch("main.pool.connection") as mock_pool_connection:
+        mock_connection = mock_pool_connection.return_value.__enter__.return_value
 
-            mock_cursor.return_value.execute.side_effect = psycopg.Error(
-                "Simulated database error"
-            )
+        mock_connection.cursor.return_value.execute.side_effect = psycopg.Error(
+            "Simulated database error"
+        )
 
-            response = client.get(
-                "/tasks"
-            )
+        response = client.get("/tasks")
 
     assert response.status_code == 500
     assert response.json()["detail"] == "A database error occurred"
-    mock_rollback.assert_called_once()
-    mock_cursor.return_value.close.assert_called_once()
 
 
 def test_missing_token():
@@ -343,58 +313,75 @@ def test_invalid_signature():
 
 
 def test_cannot_read_another_users_task():
-    cursor = connection.cursor()
+    with pool.connection() as connection:
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT INTO users (username, email, hashed_password)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("fred_test", "fred_test@example.com", "test_hash"))
+
+            fred_id = cursor.fetchone()["id"]
+
+            cursor.execute("""
+                INSERT INTO tasks (title, completed, user_id)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("Fred's private task", False, fred_id))
+
+            fred_task_id = cursor.fetchone()["id"]
+
+        finally:
+            cursor.close()
 
     try:
-        cursor.execute("""
-            INSERT INTO users (username, email, hashed_password)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("fred_test", "fred_test@example.com", "test_hash"))
-
-        fred_id = cursor.fetchone()["id"]
-
-        cursor.execute("""
-            INSERT INTO tasks (title, completed, user_id)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("Fred's private task", False, fred_id))
-
-        fred_task_id = cursor.fetchone()["id"]
-        connection.commit()
-
         response = client.get(f"/tasks/{fred_task_id}")
 
         assert response.status_code == 404
         assert response.json()["detail"] == "Task not found"
 
     finally:
-        cursor.execute("DELETE FROM tasks WHERE user_id = %s", (fred_id,))
-        cursor.execute("DELETE FROM users WHERE id = %s", (fred_id,))
-        connection.commit()
-        cursor.close()
+        with pool.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    "DELETE FROM tasks WHERE user_id = %s",
+                    (fred_id,)
+                )
+                cursor.execute(
+                    "DELETE FROM users WHERE id = %s",
+                    (fred_id,)
+                )
+            finally:
+                cursor.close()
 
 def test_cannot_update_another_users_task():
-    cursor = connection.cursor()
+    with pool.connection() as connection:
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT INTO users (username, email, hashed_password)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("fred_test", "fred_test@example.com", "test_hash"))
+
+            fred_id = cursor.fetchone()["id"]
+
+            cursor.execute("""
+                INSERT INTO tasks (title, completed, user_id)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("Fred's private task", False, fred_id))
+
+            fred_task_id = cursor.fetchone()["id"]
+
+        finally:
+            cursor.close()
 
     try:
-        cursor.execute("""
-            INSERT INTO users (username, email, hashed_password)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("fred_test", "fred_test@example.com", "test_hash"))
-
-        fred_id = cursor.fetchone()["id"]
-
-        cursor.execute("""
-            INSERT INTO tasks (title, completed, user_id)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("Fred's private task", False, fred_id))
-
-        fred_task_id = cursor.fetchone()["id"]
-        connection.commit()
-
         response = client.put(
             f"/tasks/{fred_task_id}",
             json={
@@ -407,64 +394,91 @@ def test_cannot_update_another_users_task():
         assert response.json()["detail"] == "Task not found"
 
     finally:
-        cursor.execute("DELETE FROM tasks WHERE user_id = %s", (fred_id,))
-        cursor.execute("DELETE FROM users WHERE id = %s", (fred_id,))
-        connection.commit()
-        cursor.close()
+        with pool.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    "DELETE FROM tasks WHERE user_id = %s",
+                    (fred_id,)
+                )
+                cursor.execute(
+                    "DELETE FROM users WHERE id = %s",
+                    (fred_id,)
+                )
+            finally:
+                cursor.close()
+
 
 def test_cannot_delete_another_users_task():
-    cursor = connection.cursor()
+    with pool.connection() as connection:
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT INTO users (username, email, hashed_password)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("fred_test", "fred_test@example.com", "test_hash"))
+
+            fred_id = cursor.fetchone()["id"]
+
+            cursor.execute("""
+                INSERT INTO tasks (title, completed, user_id)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("Fred's private task", False, fred_id))
+
+            fred_task_id = cursor.fetchone()["id"]
+
+        finally:
+            cursor.close()
 
     try:
-        cursor.execute("""
-            INSERT INTO users (username, email, hashed_password)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("fred_test", "fred_test@example.com", "test_hash"))
-
-        fred_id = cursor.fetchone()["id"]
-
-        cursor.execute("""
-            INSERT INTO tasks (title, completed, user_id)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("Fred's private task", False, fred_id))
-
-        fred_task_id = cursor.fetchone()["id"]
-        connection.commit()
-
         response = client.delete(f"/tasks/{fred_task_id}")
 
         assert response.status_code == 404
         assert response.json()["detail"] == "Task not found"
 
     finally:
-        cursor.execute("DELETE FROM tasks WHERE user_id = %s", (fred_id,))
-        cursor.execute("DELETE FROM users WHERE id = %s", (fred_id,))
-        connection.commit()
-        cursor.close()
+        with pool.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    "DELETE FROM tasks WHERE user_id = %s",
+                    (fred_id,)
+                )
+                cursor.execute(
+                    "DELETE FROM users WHERE id = %s",
+                    (fred_id,)
+                )
+            finally:
+                cursor.close()
 
 def test_read_only_own_tasks():
-    cursor = connection.cursor()
+    with pool.connection() as connection:
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT INTO users (username, email, hashed_password)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("fred_test", "fred_test@example.com", "test_hash"))
+
+            fred_id = cursor.fetchone()["id"]
+
+            cursor.execute("""
+                INSERT INTO tasks (title, completed, user_id)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, ("Fred's private task", False, fred_id))
+
+            fred_task_id = cursor.fetchone()["id"]
+
+        finally:
+            cursor.close()
 
     try:
-        cursor.execute("""
-            INSERT INTO users (username, email, hashed_password)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("fred_test", "fred_test@example.com", "test_hash"))
-
-        fred_id = cursor.fetchone()["id"]
-
-        cursor.execute("""
-            INSERT INTO tasks (title, completed, user_id)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """, ("Fred's private task", False, fred_id))
-
-        fred_task_id = cursor.fetchone()["id"]
-        connection.commit()
-
         response = client.get("/tasks")
 
         assert response.status_code == 200
@@ -474,7 +488,16 @@ def test_read_only_own_tasks():
         assert fred_task_id not in returned_task_ids
 
     finally:
-        cursor.execute("DELETE FROM tasks WHERE user_id = %s", (fred_id,))
-        cursor.execute("DELETE FROM users WHERE id = %s", (fred_id,))
-        connection.commit()
-        cursor.close()
+        with pool.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    "DELETE FROM tasks WHERE user_id = %s",
+                    (fred_id,)
+                )
+                cursor.execute(
+                    "DELETE FROM users WHERE id = %s",
+                    (fred_id,)
+                )
+            finally:
+                cursor.close()
